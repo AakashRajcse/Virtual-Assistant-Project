@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aakash Virtual Assistant</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 30px;
+            min-height: 100vh;
+        }
+
+        .main-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 24px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .main-panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2, #f093fb);
+            background-size: 200% 100%;
+            animation: gradientShift 3s ease-in-out infinite;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .logo {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .logo i {
+            font-size: 36px;
+            color: white;
+        }
+
+        .title {
+            font-size: 32px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            font-size: 16px;
+            color: #666;
+            font-weight: 400;
+        }
+
+        .voice-control {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 40px 0;
+        }
+
+        .voice-button {
+            width: 120px;
+            height: 120px;
+            border: none;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            font-size: 48px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .voice-button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(102, 126, 234, 0.5);
+        }
+
+        .voice-button.listening {
+            animation: listening 1.5s ease-in-out infinite;
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+        }
+
+        @keyframes listening {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .voice-button.processing {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            animation: spin 2s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .status-text {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: 500;
+            min-height: 25px;
+            text-align: center;
+        }
+
+        .status-listening {
+            color: #ff6b6b;
+            animation: fadeInOut 1.5s ease-in-out infinite;
+        }
+
+        .status-processing {
+            color: #f093fb;
+        }
+
+        .status-ready {
+            color: #667eea;
+        }
+
+        @keyframes fadeInOut {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .text-input-section {
+            margin-top: auto;
+        }
+
+        .text-input-container {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .text-input {
+            flex: 1;
+            padding: 16px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .text-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .send-button {
+            padding: 16px 24px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .send-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .commands-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .command-button {
+            padding: 12px 16px;
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .command-button:hover {
+            background: rgba(102, 126, 234, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .chat-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 24px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            padding: 24px 24px 0;
+            border-bottom: 1px solid #e0e0e0;
+            margin-bottom: 20px;
+        }
+
+        .chat-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .chat-subtitle {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .conversation {
+            flex: 1;
+            padding: 0 24px;
+            overflow-y: auto;
+            max-height: 500px;
+        }
+
+        .message {
+            margin-bottom: 16px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message-user {
+            text-align: right;
+        }
+
+        .message-assistant {
+            text-align: left;
+        }
+
+        .message-content {
+            display: inline-block;
+            padding: 12px 16px;
+            border-radius: 12px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .message-user .message-content {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message-assistant .message-content {
+            background: #f5f5f5;
+            color: #333;
+            border-bottom-left-radius: 4px;
+        }
+
+        .timestamp {
+            font-size: 12px;
+            color: #999;
+            margin-top: 4px;
+        }
+
+        .features-section {
+            padding: 24px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .features-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #333;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: center;
+            padding: 8px 0;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .feature-item i {
+            width: 20px;
+            color: #667eea;
+            margin-right: 10px;
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .chat-panel {
+                order: -1;
+                max-height: 300px;
+            }
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-panel">
+            <div class="header">
+                <div class="logo">
+                    <i class="fas fa-robot"></i>
+                </div>
+                <h1 class="title">Aakash Virtual Assistant</h1>
+                <p class="subtitle">Your intelligent voice-powered companion</p>
+            </div>
+
+            <div class="voice-control">
+                <button class="voice-button" id="voiceButton">
+                    <i class="fas fa-microphone"></i>
+                </button>
+                <div class="status-text status-ready" id="statusText">Click to start listening</div>
+            </div>
+
+            <div class="text-input-section">
+                <div class="text-input-container">
+                    <input type="text" class="text-input" id="textInput" placeholder="Type your command here..." autocomplete="off">
+                    <button class="send-button" id="sendButton">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+
+                <div class="commands-grid">
+                    <div class="command-button" onclick="sendCommand('open youtube')">
+                        <i class="fab fa-youtube" style="color: #ff0000;"></i> YouTube
+                    </div>
+                    <div class="command-button" onclick="sendCommand('open google')">
+                        <i class="fab fa-google" style="color: #4285f4;"></i> Google
+                    </div>
+                    <div class="command-button" onclick="sendCommand('open facebook')">
+                        <i class="fab fa-facebook" style="color: #1877f2;"></i> Facebook
+                    </div>                    <div class="command-button" onclick="sendCommand('what time is it')">
+                        <i class="fas fa-clock" style="color: #667eea;"></i> Time
+                    </div>
+                    <div class="command-button" onclick="sendCommand('search wikipedia')">
+                        <i class="fab fa-wikipedia-w" style="color: #000;"></i> Wikipedia
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-panel">
+            <div class="chat-header">
+                <div class="chat-title">Conversation</div>
+                <div class="chat-subtitle">Your chat history with the assistant</div>
+            </div>
+
+            <div class="conversation" id="conversation">
+                <div class="message message-assistant">
+                    <div class="message-content">
+                        Hello! I'm Aakash's virtual assistant. How can I help you today?
+                    </div>
+                    <div class="timestamp">Ready</div>
+                </div>
+            </div>
+
+            <div class="features-section">
+                <div class="features-title">Available Commands</div>
+                <div class="feature-item">
+                    <i class="fas fa-search"></i>
+                    <span>Search YouTube, Google, Wikipedia</span>
+                </div>                <div class="feature-item">
+                    <i class="fas fa-globe"></i>
+                    <span>Open websites (Facebook, StackOverflow)</span>
+                </div>
+                <div class="feature-item">
+                    <i class="fas fa-clock"></i>
+                    <span>Get current time</span>
+                </div>
+                <div class="feature-item">
+                    <i class="fas fa-stop"></i>
+                    <span>Say "stop" to end session</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const voiceButton = document.getElementById('voiceButton');
+        const statusText = document.getElementById('statusText');
+        const textInput = document.getElementById('textInput');
+        const sendButton = document.getElementById('sendButton');
+        const conversation = document.getElementById('conversation');
+
+        let isListening = false;
+
+        // Initialize with greeting
+        fetch('/api/greet')
+            .then(response => response.json())
+            .then(data => {
+                addMessage('assistant', data.message);
+            });
+
+        // Voice button click handler
+        voiceButton.addEventListener('click', () => {
+            if (!isListening) {
+                startListening();
+            } else {
+                stopListening();
+            }
+        });
+
+        // Send button click handler
+        sendButton.addEventListener('click', sendTextCommand);
+
+        // Enter key handler for text input
+        textInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendTextCommand();
+            }
+        });
+
+        function startListening() {
+            isListening = true;
+            voiceButton.innerHTML = '<i class="fas fa-stop"></i>';
+            voiceButton.classList.add('listening');
+            statusText.textContent = 'Initializing...';
+            statusText.className = 'status-text status-listening';
+            socket.emit('start_listening');
+        }
+
+        function stopListening() {
+            isListening = false;
+            voiceButton.innerHTML = '<i class="fas fa-microphone"></i>';
+            voiceButton.classList.remove('listening', 'processing');
+            statusText.textContent = 'Click to start listening';
+            statusText.className = 'status-text status-ready';
+            socket.emit('stop_listening');
+        }
+
+        function sendTextCommand() {
+            const query = textInput.value.trim();
+            if (!query) return;
+
+            addMessage('user', query);
+            textInput.value = '';
+
+            fetch('/api/text_command', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ query: query })
+            })
+            .then(response => response.json())
+            .then(data => {
+                addMessage('assistant', data.response);
+            })
+            .catch(error => {
+                addMessage('assistant', 'Sorry, there was an error processing your request.');
+            });
+        }
+
+        function sendCommand(command) {
+            textInput.value = command;
+            sendTextCommand();
+        }
+
+        function addMessage(type, content) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message message-${type}`;
+            
+            const timestamp = new Date().toLocaleTimeString();
+            
+            messageDiv.innerHTML = `
+                <div class="message-content">${content}</div>
+                <div class="timestamp">${timestamp}</div>
+            `;
+            
+            conversation.appendChild(messageDiv);
+            conversation.scrollTop = conversation.scrollHeight;
+        }
+
+        // Socket event handlers
+        socket.on('status', (data) => {
+            statusText.textContent = data.message;
+            
+            if (data.status === 'listening') {
+                voiceButton.classList.add('listening');
+                statusText.className = 'status-text status-listening';
+            } else if (data.status === 'processing') {
+                voiceButton.classList.remove('listening');
+                voiceButton.classList.add('processing');
+                voiceButton.innerHTML = '<div class="loading"></div>';
+                statusText.className = 'status-text status-processing';
+            } else if (data.status === 'recognized') {
+                voiceButton.classList.remove('processing');
+                voiceButton.innerHTML = '<i class="fas fa-microphone"></i>';
+                statusText.className = 'status-text status-ready';
+            } else if (data.status === 'error') {
+                stopListening();
+            }
+        });
+
+        socket.on('user_input', (data) => {
+            addMessage('user', data.query);
+        });
+
+        socket.on('assistant_response', (data) => {
+            addMessage('assistant', data.response);
+            if (data.response.includes('Thank you') || data.response.includes('Goodbye')) {
+                stopListening();
+            }
+        });
+    </script>
+</body>
+</html>
